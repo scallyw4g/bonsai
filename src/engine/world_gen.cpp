@@ -252,7 +252,9 @@ LaunchTerrainGenJob(terrain_gen_job_context *Context)
 
               if (IsLayerHidden(Layer)) { continue; }
 
-              auto Op = WorldEditOpForBrushLayer(Layer, SimEditBounds, Edit->Rotation, Chunk->WorldP, &ColorTex);
+              b32 TexturePending = False;
+              auto Op = WorldEditOpForBrushLayer(Layer, SimEditBounds, Edit->Rotation, Chunk->WorldP, &ColorTex, &TexturePending);
+              if (TexturePending) { Node->Dirty = True; }
               if (LayerIndex == FirstVisibleLayerIndex) { Op.BlendMode = WorldEdit_Mode_Union; }
               if (GL->SupportsBindlessTextures && ColorTex.ID != 0 && ColorTex.ID != INVALID_TEXTURE_HANDLE)
               {

@@ -4377,12 +4377,6 @@ PickColorTextureFilePath(renderer_2d *Ui, window_layout *Window, file_traversal_
       Result->Dir = CopyString(ClickedFileNode.Value.Dir, &Ui->Strings);
       Result->Name = CopyString(ClickedFileNode.Value.Name, &Ui->Strings);
 
-      engine_resources *Engine = GetEngineResources();
-      asset *A = GetOrAllocateAsset(Engine, &ClickedFileNode.Value).Value;
-      if (A && A->LoadState == AssetLoadState_Allocated)
-      {
-        QueueAssetForLoad(&Engine->Stdlib.Plat.LoRenderQ, A);
-      }
       MaybePushChangeRecord(UiChangeEvents, Cast(u64*, &Result->Name.Start), ToggleId);
     }
   }
@@ -4489,7 +4483,8 @@ WorldEditOpForBrushLayer( brush_layer *Layer,
                                 rect3  SimEditBounds,
                                    v3  ParentRotation,
                                   v3i  ChunkWorldP,
-                              texture *OutTex )
+                              texture *OutTex,
+                                  b32 *TexturePending )
 {
   world_edit_op Op = {};
 
@@ -4547,16 +4542,27 @@ WorldEditOpForBrushLayer( brush_layer *Layer,
       if (Layer->Settings.ColorTextureFilePath.Type)
       {
         Assert(Layer->Settings.ColorTextureFilePath.Type == FileTraversalType_File);
-        asset *Asset = GetOrAllocateAsset(GetEngineResources(), &Layer->Settings.ColorTextureFilePath).Value;
-        if (Asset && Asset->LoadState == AssetLoadState_Loaded)
+        engine_resources *Engine = GetEngineResources();
+        asset *Asset = GetOrAllocateAsset(Engine, &Layer->Settings.ColorTextureFilePath).Value;
+        if (Asset == 0)
+        {
+          SoftError("Unable to allocate color texture asset (%S/%S).",
+                    Layer->Settings.ColorTextureFilePath.Dir, Layer->Settings.ColorTextureFilePath.Name);
+        }
+        else if (Asset->LoadState == AssetLoadState_Loaded)
         {
           Assert(Asset->Type == AssetType_Texture);
           Op.ColorMode = Layer->Settings.ColorMode;
           *OutTex = Asset->Texture;
         }
-        else
+        else if (Asset->LoadState == AssetLoadState_Allocated ||
+                 Asset->LoadState == AssetLoadState_Queued)
         {
-          BUG("ColorTex asset has been deallocated, we should properly handle this case");
+          if (Asset->LoadState == AssetLoadState_Allocated)
+          {
+            QueueAssetForLoad(&Engine->Stdlib.Plat.LoRenderQ, Asset);
+          }
+          *TexturePending = True;
         }
       }
     }

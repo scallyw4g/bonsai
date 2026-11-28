@@ -598,11 +598,17 @@ InitAsset(asset *Asset)
   }
   else if ( AreEqual(Ext, CSz("bmp")) )
   {
-    Asset->Type = AssetType_Texture;
-
-    LoadBitmap(AssetFilepath.Start, Thread->PermMemory, &Asset->Texture, 0);
-
-    Asset->LoadState = AssetLoadState_Loaded;
+    if (FileExists(AssetFilepath.Start))
+    {
+      Asset->Type = AssetType_Texture;
+      LoadBitmap(AssetFilepath.Start, Thread->PermMemory, &Asset->Texture, 0);
+      Asset->LoadState = AssetLoadState_Loaded;
+    }
+    else
+    {
+      SoftError("Bitmap not found (%S).", AssetFilepath);
+      Asset->LoadState = AssetLoadState_Error;
+    }
   }
   else if ( AreEqual(Ext, CSz("obj")) )
   {

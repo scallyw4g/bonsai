@@ -2078,7 +2078,7 @@ link_internal void
 ReapplyEditsUsingBrush(engine_resources *Engine, world_edit_brush *Brush);
 
 link_internal world_edit_op
-WorldEditOpForBrushLayer( brush_layer *Layer, aabb SimBounds, v3 ParentRotation, v3i ChunkWorldP, u32 *, texture *OutTex);
+WorldEditOpForBrushLayer( brush_layer *Layer, aabb SimBounds, v3 ParentRotation, v3i ChunkWorldP, texture *OutTex, b32 *TexturePending);
 
 link_internal void
 ApplyInstanceEdits(world_edit_brush *Brush, base_ptr_relative_edit_block_array *Edits);
