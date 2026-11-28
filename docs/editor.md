@@ -12,6 +12,12 @@ The editor comes with four tools, which can be toggled between using the "Tools"
 * **[Prefab](#prefab-tool)**: Select a saved prefab and place an instance in the world.
 * **[Entity](#entity-tool)**: Select an asset and place an entity using it.
 
+## Levels
+
+The Level window exports to `../bonsai_levels/test.level`, overwriting that file.
+Create the `../bonsai_levels` directory first. Select a file in the window to load
+its edits, layers, entities, camera, rendering settings, and terrain shader paths.
+
 ## Brush Tool
 
 <img align="right" width="350" src="../screenshots/brush_docs_image.png" />

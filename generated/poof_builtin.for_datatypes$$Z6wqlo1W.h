@@ -717,14 +717,6 @@ Serialize(u8_cursor_block_array *Bytes, level_header *BaseElement, umm Count)
 
 
 
-                                Result &= Serialize(Bytes, &Element->SelectedLayerIndex); // default
-
-
-
-
-
-
-
                                 Result &= Serialize(Bytes, &Element->WorldCenter); // default
 
 
@@ -780,8 +772,6 @@ Serialize(u8_cursor_block_array *Bytes, level_header *BaseElement, umm Count)
 
 
             
-
-        
 
         
 
@@ -881,23 +871,6 @@ DeserializeCurrentVersion(u8_cursor *Bytes, level_header *Element, memory_arena 
   if (ThisMember == False)
   {
     SoftError("Deserializing u32 EntityCount on level_header");
-  }
-  Result &= ThisMember;
-  ThisMember = 3;
-                
-  
-  ThisMember = Deserialize(Bytes, &Element->SelectedLayerIndex, Memory);
-
-
-
-
-
-
-
-  /* Assert(ThisMember != 3); */
-  if (ThisMember == False)
-  {
-    SoftError("Deserializing u32 SelectedLayerIndex on level_header");
   }
   Result &= ThisMember;
   ThisMember = 3;
@@ -1004,7 +977,6 @@ DeserializeCurrentVersion(u8_cursor *Bytes, level_header *Element, memory_arena 
 
 
     
-  
   
   
   

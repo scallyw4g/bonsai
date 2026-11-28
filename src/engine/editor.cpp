@@ -305,8 +305,8 @@ InitEditor(level_editor *Editor)
   return Result;
 }
 
-link_internal b32
-HardResetEditor(level_editor *Editor)
+link_internal void
+DeinitEditor(level_editor *Editor)
 {
   IterateOver(&Editor->AssetThumbnails, Thumb, Index)
   {
@@ -314,10 +314,20 @@ HardResetEditor(level_editor *Editor)
   }
 
   VaporizeArena(Editor->Memory);
+  if (Editor->Heap.FirstBlock && !DeinitHeap(&Editor->Heap))
+  {
+    SoftError("Could not release the editor heap.");
+  }
+  *Editor = {};
+}
+
+link_internal b32
+HardResetEditor(level_editor *Editor)
+{
+  DeinitEditor(Editor);
 
   // NOTE(Jesse): There are some default values in noise params that we want to reset to
   /* Clear(Editor); */
-  *Editor = {};
 
   b32 Result = InitEditor(Editor);
   return Result;
@@ -3868,14 +3878,255 @@ DoWorldEditor(engine_resources *Engine)
 link_internal void
 DrawLod(engine_resources *Engine, shader *Shader, gpu_mapped_element_buffer *Mesh, r32 DistanceSquared, v3 Basis, Quaternion Rotation, v3 Scale );
 
+link_internal b32
+CopyLevelShaderPath(char *Dest, cs Path)
+{
+  umm Length = Path.Count;
+  if (Length && Path.Start[Length-1] == 0) { --Length; }
+  if (Length >= NameBuf_Len)
+  {
+    SoftError("Shader path is too long to save in a level (%S).", Path);
+    return False;
+  }
+  if (Length) { CopyString(Path.Start, Dest, Length); }
+  Dest[Length] = 0;
+  return True;
+}
+
+link_internal void
+RestoreLevelShaderPath(renderer_2d *Ui, hot_reloadable_file *File, const char *Path)
+{
+  if (*Path && !StringsMatch(File->File.Path.Start, Path))
+  {
+    if (IsHeapAllocated(&Ui->Strings, (void*)File->File.Path.Start))
+    {
+      HeapDeallocate(&Ui->Strings, (void*)File->File.Path.Start);
+    }
+    File->File.Path = Concat(CS(Path), CSz(""), &Ui->Strings, 1);
+    Cast(char*, File->File.Path.Start)[File->File.Path.Count-1] = 0;
+    File->LastModified = 0;
+  }
+}
+
+link_internal b32
+HasLevelShaderTerminator(const char *Path)
+{
+  RangeIterator(Index, NameBuf_Len)
+  {
+    if (Path[Index] == 0) { return True; }
+  }
+  return False;
+}
+
+link_internal b32
+ReadLevelDelimiter(u8_cursor *Bytes)
+{
+  u64 Delimiter = {};
+  if (ReadBytesIntoBuffer(Bytes, Cast(u8*, &Delimiter), sizeof(Delimiter)) == False ||
+      Delimiter != LEVEL_FILE_DEBUG_OBJECT_DELIM)
+  {
+    SoftError("Invalid level section delimiter.");
+    return False;
+  }
+  return True;
+}
+
+link_internal b32
+SaveLevel(engine_resources *Engine, const char *Filename)
+{
+  UNPACK_ENGINE_RESOURCES(Engine);
+
+  level_header Header = {};
+  Header.WorldCenter        =  World->Center;
+  Header.VisibleRegionSize  =  World->VisibleRegionSize;
+  Header.Camera             = *Camera;
+  Header.RenderSettings     =  Graphics->Settings;
+  /* Header.SelectedLayerIndex =  u32(Editor->SelectedLayerIndex.Index); */
+  Header.LayerCount         =  u32(AtElements(&Editor->Layers).Index);
+  Header.EditCount          =  u32(AtElements(&Editor->Edits).Index);
+
+  RangeIterator(EntityIndex, TOTAL_ENTITY_COUNT)
+  {
+    if (Spawned(EntityTable[EntityIndex])) { ++Header.EntityCount; }
+  }
+
+  shader *Program = &Graphics->TerrainGenRC.Program;
+  hot_reloadable_file *Shaping = GetPtr(&Program->FragFiles, SHAPING_USER_SHADER_INDEX);
+  hot_reloadable_file *Decoration = GetPtr(&Program->FragFiles, DECORATION_USER_SHADER_INDEX);
+  if (!CopyLevelShaderPath(Header.TerrainShapingShader, Shaping->File.Path) ||
+      !CopyLevelShaderPath(Header.TerrainDecorationShader, Decoration->File.Path))
+  {
+    return False;
+  }
+
+  u8_cursor_block_array OutputStream = BeginSerialization();
+  b32 Result = Serialize(&OutputStream, &Header);
+  u64 Delimiter = LEVEL_FILE_DEBUG_OBJECT_DELIM;
+  Result &= Serialize(&OutputStream, &Delimiter);
+
+  IterateOver(&Editor->Layers, Layer, LI) { Result &= Serialize(&OutputStream, Layer); }
+  Result &= Serialize(&OutputStream, &Delimiter);
+
+  IterateOver(&Editor->Edits, Edit, EI) { Result &= Serialize(&OutputStream, Edit); }
+  Result &= Serialize(&OutputStream, &Delimiter);
+
+  RangeIterator(EntityIndex, TOTAL_ENTITY_COUNT)
+  {
+    entity *E = EntityTable[EntityIndex];
+    if (Spawned(E)) { Result &= Serialize(&OutputStream, E); }
+  }
+  Result &= Serialize(&OutputStream, &Delimiter);
+
+  if (Result) { return FinalizeSerialization(&OutputStream, Filename); }
+  CancelSerialization();
+  return False;
+}
+
+link_export b32
+Bonsai_LoadLevel(engine_resources *Engine, cs Filename, thread_local_state *Thread)
+{
+  UNPACK_ENGINE_RESOURCES(Engine);
+
+  FlushAllQueuesAndSuspendWorkers(Plat);
+
+  u8_cursor Bytes = BeginDeserialization(Filename, GetTranArena());
+  level_header Header = {};
+  entity *LoadedEntities = 0;
+  b32 Result = Bytes.Start && Deserialize(&Bytes, &Header, Thread->PermMemory);
+
+  if (Result)
+  {
+    Result = Header.EntityCount <= TOTAL_ENTITY_COUNT &&
+             HasLevelShaderTerminator(Header.TerrainShapingShader) &&
+             HasLevelShaderTerminator(Header.TerrainDecorationShader);
+  }
+  if (Result) { Result = ReadLevelDelimiter(&Bytes); }
+
+  for (u32 Index = 0; Result && Index < Header.LayerCount; ++Index)
+  {
+    world_edit_layer Layer = {};
+    Result = Deserialize(&Bytes, &Layer, Editor->Memory);
+    if (Result) { Push(&Editor->Layers, &Layer); }
+  }
+
+  if (Result) { Result = ReadLevelDelimiter(&Bytes); }
+
+  for (u32 Index = 0; Result && Index < Header.EditCount; ++Index)
+  {
+    world_edit TmpEdit = {};
+    Result = Deserialize(&Bytes, &TmpEdit, Editor->Memory);
+    if (Result)
+    {
+      if (BitfieldNotSet(TmpEdit.Flags, WorldEditFlag_Tombstone))
+      {
+        world_edit *Edit = Push(&Editor->Edits, &TmpEdit);
+        if (Edit->Brush)
+        {
+          Edit->Brush = Upsert(*Edit->Brush, &Editor->LoadedBrushes, Editor->Memory);
+        }
+      }
+    }
+  }
+  if (Result) { Result = ReadLevelDelimiter(&Bytes); }
+
+  if (Result && Header.EntityCount)
+  {
+    LoadedEntities = Allocate(entity, GetTranArena(), Header.EntityCount);
+  }
+  b32 SeenEntitySlots[TOTAL_ENTITY_COUNT] = {};
+  for (u32 Index = 0; Result && Index < Header.EntityCount; ++Index)
+  {
+    entity *E = LoadedEntities + Index;
+    *E = {};
+    E->Emitter = Allocate(particle_system, GetTranArena(), 1);
+    *E->Emitter = {};
+    Result = Deserialize(&Bytes, E, Thread->PermMemory);
+    if (Result)
+    {
+      Result = E->Id.Index < TOTAL_ENTITY_COUNT && E->Id.Generation &&
+               !SeenEntitySlots[E->Id.Index] && Spawned(E) && E->Emitter;
+      if (Result) { SeenEntitySlots[E->Id.Index] = True; }
+    }
+  }
+  if (Result) { Result = ReadLevelDelimiter(&Bytes); }
+  if (Result && Bytes.At != Bytes.End)
+  {
+    SoftError("Unexpected data at the end of level (%S).", Filename);
+    Result = False;
+  }
+
+  if (Result)
+  {
+    IterateOver(&Editor->Layers, Layer, LayerIndex)
+    {
+      IterateOver(&Layer->EditIndices, EditIndex, Index)
+      {
+        if (EditIndex->Index >= Header.EditCount)
+        {
+          SoftError("Invalid edit index in level (%S).", Filename);
+          Result = False;
+          break;
+        }
+      }
+      if (!Result) { break; }
+    }
+  }
+
+  FinalizeDeserialization(&Bytes);
+
+  if (Result)
+  {
+    Editor->NextLayerIndex = Header.LayerCount;
+
+    engine_settings *EngineSettings = &Engine->Settings;
+    Header.RenderSettings.ApplicationResolution  = V2(GetApplicationResolution(EngineSettings));
+    Header.RenderSettings.ShadowMapResolution    = V2(GetShadowMapResolution(EngineSettings));
+    Header.RenderSettings.LuminanceMapResolution = V2(GetLuminanceMapResolution(EngineSettings));
+    Header.RenderSettings.iApplicationResolution  = GetApplicationResolution(EngineSettings);
+    Header.RenderSettings.iShadowMapResolution    = GetShadowMapResolution(EngineSettings);
+    Header.RenderSettings.iLuminanceMapResolution = GetLuminanceMapResolution(EngineSettings);
+    Graphics->Settings = Header.RenderSettings;
+    *Graphics->Camera = Header.Camera;
+
+    shader *Program = &Graphics->TerrainGenRC.Program;
+    RestoreLevelShaderPath(Ui, GetPtr(&Program->FragFiles, SHAPING_USER_SHADER_INDEX), Header.TerrainShapingShader);
+    RestoreLevelShaderPath(Ui, GetPtr(&Program->FragFiles, DECORATION_USER_SHADER_INDEX), Header.TerrainDecorationShader);
+
+    for (u32 Index = 0; Index < Header.EntityCount; ++Index)
+    {
+      entity *Loaded = LoadedEntities + Index;
+      entity *E = EntityTable[Loaded->Id.Index];
+      particle_system *Emitter = E->Emitter;
+      *Emitter = *Loaded->Emitter;
+      Emitter->ActiveParticles = 0;
+      *E = *Loaded;
+      E->Emitter = Emitter;
+      FinalizeEntityUpdate(E);
+    }
+
+    IterateOver(&Editor->Edits, Edit, EditIndex)
+    {
+      if (BitfieldNotSet(Edit->Flags, WorldEditFlag_Tombstone))
+      {
+        ApplyEditToOctree(Engine, Edit, GetTranArena());
+      }
+    }
+  }
+  else
+  {
+    SoftError("Could not deserialize level (%S).", Filename);
+  }
+
+  UnsignalFutex(&Plat->WorkerThreadsSuspendFutex);
+  return Result;
+}
+
 link_internal void
 DoLevelWindow(engine_resources *Engine)
 {
   UNPACK_ENGINE_RESOURCES(Engine);
 
   window_layout *Window = GetOrCreateWindow(Ui, "Level");
-
-  thread_local_state *Thread = GetThreadLocalState(ThreadLocal_ThreadIndex);
 
   //
   // Level Export
@@ -3884,69 +4135,8 @@ DoLevelWindow(engine_resources *Engine)
   PushTableStart(Ui);
     if (Button(Ui, CSz("Export Level"), UiId(Window, "export_level_button", 0ull)))
     {
-      u8_cursor_block_array OutputStream = BeginSerialization();
-
-      u32 EntityCount = 0;
-      RangeIterator(EntityIndex, TOTAL_ENTITY_COUNT)
-      {
-        entity *E = EntityTable[EntityIndex];
-        if (Spawned(E)) { ++EntityCount; }
-      }
-
-      level_header Header = {};
-
-      Header.WorldCenter        =  World->Center;
-      Header.VisibleRegionSize  =  World->VisibleRegionSize;
-      Header.Camera             = *Camera;
-      Header.RenderSettings     =  Graphics->Settings;
-      Header.EntityCount        =  EntityCount;
-      Header.SelectedLayerIndex =  u32(Editor->SelectedLayerIndex.Index);
-      Header.LayerCount         =  u32(AtElements(&Editor->Layers).Index);
-      Header.EditCount          =  u32(AtElements(&Editor->Edits).Index);
-
-      {
-        NotImplemented;
-        /* cs Filename = Engine->Graphics.TerrainShapingRC.Program.Frag.File.Path; */
-        /* cs Dest = CS(Header.TerrainShapingShader, NameBuf_Len); */
-        /* CopyString(&Filename, &Dest); */
-      }
-      {
-        NotImplemented;
-        /* cs Filename = Engine->Graphics.TerrainDecorationRC.Program.Frag.File.Path; */
-        /* cs Dest = CS(Header.TerrainDecorationShader, NameBuf_Len); */
-        /* CopyString(&Filename, &Dest); */
-      }
-
-      Serialize(&OutputStream, &Header);
-
-      u64 Delimeter = LEVEL_FILE_DEBUG_OBJECT_DELIM;
-      Ensure(Serialize(&OutputStream, &Delimeter));
-
-      IterateOver(&Editor->Layers, Layer, LI)
-      {
-        Serialize(&OutputStream, Layer);
-      }
-      Ensure(Serialize(&OutputStream, &Delimeter));
-
-      IterateOver(&Editor->Edits, Edit, EI)
-      {
-        Serialize(&OutputStream, Edit);
-      }
-      Ensure(Serialize(&OutputStream, &Delimeter));
-
-      RangeIterator(EntityIndex, TOTAL_ENTITY_COUNT)
-      {
-        entity *E = EntityTable[EntityIndex];
-        if (Spawned(E))
-        {
-          Serialize(&OutputStream, E);
-        }
-      }
-
-      Ensure(Serialize(&OutputStream, &Delimeter));
-
       const char *Filename = "../bonsai_levels/test.level";
-      if (FinalizeSerialization(&OutputStream, Filename) == False)
+      if (SaveLevel(Engine, Filename) == False)
       {
         SoftError("Could not serialize (%s).", Filename);
       }
@@ -3965,122 +4155,24 @@ DoLevelWindow(engine_resources *Engine)
   if (ClickedNode.Tag)
   {
     cs Filename = Concat(ClickedNode.Value.Dir, CSz("/"), ClickedNode.Value.Name, GetTranArena());
-
-    u8_cursor LevelBytes = BeginDeserialization(Filename, GetTranArena());
-    if (LevelBytes.Start)
+#if EMCC
+    SoftError("Level loading is not supported on this platform (%S).", Filename);
+#else
+    char *Copy = Cast(char*, HeapAllocate(&Engine->Heap, Filename.Count));
+    if (Copy)
     {
-      level_header LevelHeader = {};
-
-      Leak("Leaking level_header because we need to hold the level_header::TerrainGenShader such that we can reload the shader next frame ..");
-      if (Deserialize(&LevelBytes, &LevelHeader, Thread->PermMemory))
+      CopyString(Filename.Start, Copy, Filename.Count);
+      if (Engine->RequestedLevelFile.Start)
       {
-        u64 Delimeter = LEVEL_FILE_DEBUG_OBJECT_DELIM;
-        Ensure(Read_u64(&LevelBytes) == Delimeter);
-
-        {
-          engine_settings *EngineSettings = &GetEngineResources()->Settings;
-          LevelHeader.RenderSettings.ApplicationResolution  = V2(GetApplicationResolution(EngineSettings));
-          LevelHeader.RenderSettings.ShadowMapResolution    = V2(GetShadowMapResolution(EngineSettings));
-          LevelHeader.RenderSettings.LuminanceMapResolution = V2(GetLuminanceMapResolution(EngineSettings));
-
-          LevelHeader.RenderSettings.iApplicationResolution  = GetApplicationResolution(EngineSettings);
-          LevelHeader.RenderSettings.iShadowMapResolution    = GetShadowMapResolution(EngineSettings);
-          LevelHeader.RenderSettings.iLuminanceMapResolution = GetLuminanceMapResolution(EngineSettings);
-        }
-
-        FreeOctreeChildren(Engine, &World->Root);
-        SignalAndWaitForWorkers(&Plat->WorkerThreadsSuspendFutex);
-
-
-        Graphics->Settings       = LevelHeader.RenderSettings;
-       *Graphics->Camera         = LevelHeader.Camera;
-        World->VisibleRegionSize = LevelHeader.VisibleRegionSize;
-        World->Center            = LevelHeader.WorldCenter;
-
-        /* Global_ProjectSwitcherGameLibName  = LevelHeader.TerrainGenShader; */
-
-        NotImplemented;
-        /* Engine->Graphics.TerrainShapingRC.Program.Frag.File.Path = CopyString(LevelHeader.TerrainShapingShader, Thread->PermMemory); */
-        /* Engine->Graphics.TerrainDecorationRC.Program.Frag.File.Path = CopyString(LevelHeader.TerrainDecorationShader, Thread->PermMemory); */
-
-        // Must come after we fill out the VisibleRegion so the root octree node
-        // gets initialized to the correct size
-        //
-        //
-        // HACK(Jesse): This is a maaaajor hack and should be dealt with in a better way
-        bonsai_type_info_hashtable Tmp = Global_SerializeTypeTable;
-        Global_SerializeTypeTable = {};
-        HardResetEngine(Engine, HardResetFlag_NoResetCamera);
-        Global_SerializeTypeTable = Tmp;
-
-        Engine->Editor.SelectedLayerIndex = {LevelHeader.SelectedLayerIndex};
-
-
-        /* s32 ChunkCount = Cast(s32, LevelHeader.ChunkCount); */
-        s32 ChunkCount = 0;
-        /* Info("ChunksFreed (%u) ChunksLoaded (%u)", ChunksFreed, ChunkCount); */
-
-        RangeIterator_t(u32, LayerIndex, LevelHeader.LayerCount)
-        {
-          world_edit_layer DeserLayer =  {};
-          Deserialize(&LevelBytes, &DeserLayer, Editor->Memory);
-          world_edit_layer *FinalLayer = Push(&Editor->Layers, &DeserLayer);
-          FinalLayer->EditIndices.Memory = Editor->Memory;
-        }
-        Ensure(Read_u64(&LevelBytes) == Delimeter);
-
-        RangeIterator_t(u32, EditIndex, LevelHeader.EditCount)
-        {
-          world_edit DeserEdit = {}; // TODO(Jesse): Do we actually have to clear this?
-          Deserialize(&LevelBytes, &DeserEdit, Editor->Memory);
-
-          world_edit *FinalEdit = Push(&Editor->Edits, &DeserEdit);
-          if (BitfieldNotSet(FinalEdit->Flags, WorldEditFlag_Tombstone))
-          {
-            if (FinalEdit->Brush)
-            {
-              FinalEdit->Brush = Upsert(*FinalEdit->Brush, &Editor->LoadedBrushes, Editor->Memory);
-
-              // TOOD(Jesse): Check if the version of the edit is less than 1 and
-              // apply instance params if so.
-            }
-
-            if (IsSelected(FinalEdit))
-            {
-              SetSelected(FinalEdit, False); // Minor hack so SelectEdit doesn't assert
-              SelectEdit(Editor, FinalEdit, {EditIndex}, True);
-              Editor->Selection.ModMode == SelectionModificationMode_Modify;
-            }
-
-            ApplyEditToOctree(Engine, FinalEdit, GetTranArena());
-          }
-        }
-        Ensure(Read_u64(&LevelBytes) == Delimeter);
-
-        b32 Error = False;
-        u32 EntityCount = LevelHeader.EntityCount;
-        RangeIterator_t(u32, EntityIndex, EntityCount)
-        {
-          entity *E = EntityTable[EntityIndex];
-          if (Deserialize(&LevelBytes, E, Thread->PermMemory) == False)
-          {
-            SoftError("Could not deserialize entity (%d), bailing.", EntityIndex);
-            Error = True;
-            break;
-          }
-          E->Id.Index = EntityIndex; // NOTE(Jesse): Hack.. entities got saved out with 0 indexes..
-        }
-
-        Ensure(Read_u64(&LevelBytes) == Delimeter);
-
-        Assert(ThreadLocal_ThreadIndex == 0);
-        if (Engine->Stdlib.AppApi.OnLibraryLoad) { Engine->Stdlib.AppApi.OnLibraryLoad(Engine, GetThreadLocalState(ThreadLocal_ThreadIndex)); }
-
-        UnsignalFutex(&Plat->WorkerThreadsSuspendFutex);
+        HeapDeallocate(&Engine->Heap, (void*)Engine->RequestedLevelFile.Start);
       }
+      Engine->RequestedLevelFile = CS(Copy, Filename.Count);
     }
-    FinalizeDeserialization(&LevelBytes);
-
+    else
+    {
+      SoftError("Could not queue level (%S) for loading.", Filename);
+    }
+#endif
   }
   PushWindowEnd(Ui, Window);
 }

@@ -41,6 +41,7 @@ poof(@do_editor_ui)
   // TODO(Jesse): Coalesce these two?
   hot_reloadable_file GameLibFile;
   shared_lib GameLib;
+  cs RequestedLevelFile; poof(@ui_skip)
 
   bonsai_stdlib Stdlib;
      engine_api EngineApi;

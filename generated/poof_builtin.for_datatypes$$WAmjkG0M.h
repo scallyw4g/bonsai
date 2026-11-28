@@ -1240,6 +1240,9 @@ ExecFunction(clear_framebuffers_async_params *Params)
 
 
 
+
+
+
 link_internal work_queue_task
 CompileShaderPair_Task(
   work_queue *Queue
@@ -1312,6 +1315,7 @@ ExecFunction(compile_shader_pair_async_params *Params)
 {
   CompileShaderPair( Params->Shader , Params->DumpErrors , Params->RegisterForHotReload );
 }
+
 
 
 
@@ -1759,6 +1763,7 @@ ExecFunction(request_terrain_readback_async_params *Params)
 {
   RequestTerrainReadback( Params->Context , Params->TextureDim );
 }
+
 
 
 
@@ -3395,6 +3400,7 @@ ExecFunction(recieve_terrain_readback_async_params *Params)
 
 
 
+
 link_internal work_queue_task
 RenderToTexture_gpu_heap_allocation_Task(
   work_queue *Queue
@@ -3467,6 +3473,7 @@ ExecFunction(render_to_texture_gpu_heap_allocation_async_params *Params)
 {
   RenderToTexture_gpu_heap_allocation( Params->Engine , Params->Thumb , Params->Src , Params->Offset , Params->Camera );
 }
+
 
 
 
@@ -3779,6 +3786,7 @@ ExecFunction(finalize_noise_values_async_params *Params)
 
 
 
+
 link_internal work_queue_task
 InitAsset_Task(
   work_queue *Queue
@@ -3928,6 +3936,7 @@ ExecFunction(make_texture__r_g_b_a_async_params *Params)
 {
   MakeTexture_RGBA( Params->Dim , Params->Data , Params->DebugName , Params->Slices , Params->StorageFormat );
 }
+
 
 
 

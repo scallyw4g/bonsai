@@ -841,6 +841,9 @@ struct clear_framebuffers_async_params poof(@async_function_params)
 
 
 
+
+
+
 struct compile_shader_pair_async_params poof(@async_function_params)
 {
     shader *Shader;
@@ -848,6 +851,7 @@ struct compile_shader_pair_async_params poof(@async_function_params)
   b32 RegisterForHotReload;
 
 };
+
 
 
 
@@ -1095,6 +1099,7 @@ struct request_terrain_readback_async_params poof(@async_function_params)
   v2i TextureDim;
 
 };
+
 
 
 
@@ -2127,6 +2132,7 @@ struct recieve_terrain_readback_async_params poof(@async_function_params)
 
 
 
+
 struct render_to_texture_gpu_heap_allocation_async_params poof(@async_function_params)
 {
     engine_resources *Engine;
@@ -2136,6 +2142,7 @@ struct render_to_texture_gpu_heap_allocation_async_params poof(@async_function_p
   camera *Camera;
 
 };
+
 
 
 
@@ -2380,6 +2387,7 @@ struct finalize_noise_values_async_params poof(@async_function_params)
 
 
 
+
 struct init_asset_async_params poof(@async_function_params)
 {
     asset *Asset;
@@ -2398,6 +2406,7 @@ struct make_texture__r_g_b_a_async_params poof(@async_function_params)
   texture_storage_format StorageFormat;
 
 };
+
 
 
 

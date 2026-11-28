@@ -908,6 +908,9 @@ ClearFramebuffers_Async(
 
 
 
+
+
+
 link_internal work_queue_task
 CompileShaderPair_Task(
   work_queue *Queue
@@ -927,6 +930,7 @@ CompileShaderPair_Async(
   , shader *Shader , b32 DumpErrors , b32 RegisterForHotReload 
   , work_queue_job_reserve_flags Flags = WorkQueueJobReserveFlag_None
 );
+
 
 
 
@@ -1209,6 +1213,7 @@ RequestTerrainReadback_Async(
   , terrain_gen_job_context *Context , v2i TextureDim 
   , work_queue_job_reserve_flags Flags = WorkQueueJobReserveFlag_None
 );
+
 
 
 
@@ -2348,6 +2353,7 @@ RecieveTerrainReadback_Async(
 
 
 
+
 link_internal work_queue_task
 RenderToTexture_gpu_heap_allocation_Task(
   work_queue *Queue
@@ -2367,6 +2373,7 @@ RenderToTexture_gpu_heap_allocation_Async(
   , engine_resources *Engine , asset_thumbnail *Thumb , gpu_heap_allocation *Src , v3 Offset , camera *Camera 
   , work_queue_job_reserve_flags Flags = WorkQueueJobReserveFlag_None
 );
+
 
 
 
@@ -2622,6 +2629,7 @@ FinalizeNoiseValues_Async(
 
 
 
+
 link_internal work_queue_task
 InitAsset_Task(
   work_queue *Queue
@@ -2663,6 +2671,7 @@ MakeTexture_RGBA_Async(
   , v2i Dim , v4 *Data , cs DebugName , u32 Slices , texture_storage_format StorageFormat 
   , work_queue_job_reserve_flags Flags = WorkQueueJobReserveFlag_None
 );
+
 
 
 

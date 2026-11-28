@@ -1,8 +1,11 @@
 
+typedef b32 (*bonsai_level_load_callback)(engine_resources*, cs, thread_local_state*);
+
 struct engine_api
 {
   bonsai_engine_callback OnLibraryLoad; // Anytime the game library is loaded
   bonsai_engine_callback Init;
+  bonsai_level_load_callback LoadLevel;
   /* bonsai_engine_init_callback WorkerInit; */
 
   bonsai_engine_callback FrameBegin;
@@ -24,6 +27,7 @@ InitializeEngineApi(engine_api *EngineApi, shared_lib GameLib)
 {
   EngineApi->OnLibraryLoad = (bonsai_engine_callback)GetProcFromLib(GameLib, STRINGIZE(Bonsai_OnLibraryLoad) );
   EngineApi->Init          = (bonsai_engine_callback)GetProcFromLib(GameLib, STRINGIZE(Bonsai_Init) );
+  EngineApi->LoadLevel     = (bonsai_level_load_callback)GetProcFromLib(GameLib, STRINGIZE(Bonsai_LoadLevel) );
 
   EngineApi->Simulate      = (bonsai_engine_callback)GetProcFromLib(GameLib, STRINGIZE(Bonsai_Simulate) );
   EngineApi->FrameBegin    = (bonsai_engine_callback)GetProcFromLib(GameLib, STRINGIZE(Bonsai_FrameBegin) );
@@ -37,6 +41,7 @@ InitializeEngineApi(engine_api *EngineApi, shared_lib GameLib)
   b32 Result = EngineApi->Simulate           &&
                EngineApi->OnLibraryLoad      &&
                EngineApi->Init               &&
+               EngineApi->LoadLevel          &&
                EngineApi->FrameBegin         &&
                EngineApi->FrameEnd           &&
                EngineApi->Render             &&

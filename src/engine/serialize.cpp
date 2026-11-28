@@ -18,6 +18,14 @@ BeginSerialization()
   return Blocks;
 }
 
+link_internal void
+CancelSerialization()
+{
+  Global_SerializeTypeTable = {};
+  VaporizeArena(Global_SerializeTypeTableArena);
+  Global_SerializeTypeTableArena = 0;
+}
+
 link_internal b32
 FinalizeSerialization(u8_cursor_block_array *Blocks, const char *Filename)
 {
@@ -29,7 +37,12 @@ FinalizeSerialization(u8_cursor_block_array *Blocks, const char *Filename)
     Ensure( Push(&TypeBufferOutputStream, &First) );
 
     bonsai_type_info_buffer TypeBuffer = ToBuffer(&Global_SerializeTypeTable, Global_SerializeTypeTableArena);
-    Serialize(&TypeBufferOutputStream, &TypeBuffer);
+    if (Serialize(&TypeBufferOutputStream, &TypeBuffer) == False)
+    {
+      SoftError("Could not serialize type information for (%s).", Filename);
+      CancelSerialization();
+      return False;
+    }
   }
 
   b32 Result = False;
@@ -44,9 +57,7 @@ FinalizeSerialization(u8_cursor_block_array *Blocks, const char *Filename)
     Result &= CloseFile(&LevelFile);
   }
 
-  Global_SerializeTypeTable = {};
-  VaporizeArena(Global_SerializeTypeTableArena);
-  Global_SerializeTypeTableArena = 0;
+  CancelSerialization();
 
   return Result;
 }

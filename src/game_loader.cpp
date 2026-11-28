@@ -295,15 +295,19 @@ main( s32 ArgCount, const char ** Args )
 #endif
 
 #if !EMCC
-    if ( u64 NewTime = FileIsNew(&EngineResources->GameLibFile) )
+    u64 NewTime = FileIsNew(&EngineResources->GameLibFile);
+    cs RequestedLevel = EngineResources->RequestedLevelFile;
+    EngineResources->RequestedLevelFile = {};
+    if (NewTime || RequestedLevel.Count)
     {
-      Info("Reloading Game Lib");
+      if (NewTime) { Info("Reloading Game Lib"); }
 
-      // NOTE(Jesse): We switched libs, hard reset
-      if (Engine->GameLibFile.LastModified == 0)
+      // Level loads and library switches both require a hard reset.
+      if (RequestedLevel.Count || Engine->GameLibFile.LastModified == 0)
       {
         FreeOctreeChildren(EngineResources, &EngineResources->World->Root);
-        HardResetEngine(EngineResources, HardResetFlag_NoResetCamera);
+        hard_reset_flags Flags = RequestedLevel.Count ? HardResetFlag_None : HardResetFlag_NoResetCamera;
+        HardResetEngine(EngineResources, Flags);
       }
       // NOTE(Jesse): We reloaded the game lib, soft reset and reload game code
       else
@@ -321,9 +325,17 @@ main( s32 ArgCount, const char ** Args )
         }
 
       }
-      Engine->GameLibFile.LastModified = NewTime;
+      if (NewTime)
+      {
+        Engine->GameLibFile.LastModified = NewTime;
+        Info("Game Reload Success");
+      }
 
-      Info("Game Reload Success");
+      if (RequestedLevel.Count)
+      {
+        EngineApi->LoadLevel(EngineResources, RequestedLevel, MainThread);
+        HeapDeallocate(&Engine->Heap, (void*)RequestedLevel.Start);
+      }
     }
 
 #endif // EMCC

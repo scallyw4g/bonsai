@@ -16,5 +16,8 @@ FinalizeDeserialization(u8_stream *Bytes);
 link_internal u8_cursor_block_array
 BeginSerialization();
 
+link_internal void
+CancelSerialization();
+
 link_internal b32
 FinalizeSerialization(u8_cursor_block_array *Blocks, const char *Filename);

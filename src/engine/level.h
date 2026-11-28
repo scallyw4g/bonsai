@@ -9,7 +9,7 @@ poof(@serdes)
 
   // Editor Params
   //
-  u32 SelectedLayerIndex;
+  /* u32 SelectedLayerIndex; */
 
   // World Params
   //
