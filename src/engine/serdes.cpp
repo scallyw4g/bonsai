@@ -439,8 +439,7 @@ poof(serdes_struct(world_update_op_shape_params_sphere))
 #include <generated/serdes_struct$world_update_op_shape_params_sphere$bX9hNjgE.h>
 poof(serdes_struct(world_update_op_shape_params_line))
 #include <generated/serdes_struct$world_update_op_shape_params_line$WEB1RcTj.h>
-poof(serdes_struct(world_update_op_shape_params_cylinder))
-#include <generated/serdes_struct$world_update_op_shape_params_cylinder$VIq1EJ5W.h>
+
 poof(serdes_struct(world_update_op_shape_params_plane))
 #include <generated/serdes_struct$world_update_op_shape_params_plane$jYT8FNFi.h>
 poof(serdes_struct(world_update_op_shape_params_torus))

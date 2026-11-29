@@ -4033,8 +4033,9 @@ Bonsai_LoadLevel(engine_resources *Engine, cs Filename, thread_local_state *Thre
   {
     LoadedEntities = Allocate(entity, GetTranArena(), Header.EntityCount);
   }
+
   b32 SeenEntitySlots[TOTAL_ENTITY_COUNT] = {};
-  for (u32 Index = 0; Result && Index < Header.EntityCount; ++Index)
+  RangeIterator_t(u32, Index, Header.EntityCount)
   {
     entity *E = LoadedEntities + Index;
     *E = {};
@@ -4047,7 +4048,10 @@ Bonsai_LoadLevel(engine_resources *Engine, cs Filename, thread_local_state *Thre
                !SeenEntitySlots[E->Id.Index] && Spawned(E) && E->Emitter;
       if (Result) { SeenEntitySlots[E->Id.Index] = True; }
     }
+
+    if (Result == False) break;
   }
+
   if (Result) { Result = ReadLevelDelimiter(&Bytes); }
   if (Result && Bytes.At != Bytes.End)
   {
@@ -4106,6 +4110,9 @@ Bonsai_LoadLevel(engine_resources *Engine, cs Filename, thread_local_state *Thre
 
     IterateOver(&Editor->Edits, Edit, EditIndex)
     {
+      SetSelected(Edit, False);
+      SetDirty(Edit, False);
+      SetLayerHidden(Edit, False);
       if (BitfieldNotSet(Edit->Flags, WorldEditFlag_Tombstone))
       {
         ApplyEditToOctree(Engine, Edit, GetTranArena());
@@ -4478,6 +4485,103 @@ SetSubType(layer_settings *Settings, world_edit_op *Dest)
   }
 }
 
+// This function returns the axis indices (0 for x, 1 for y, 2 for z) for the chosen
+// orientation.  The 0th returned index (Result[0]) contains the axis index of the
+// requested orientation.  The 1st and 2nd indices return the other two ordered
+// axes in the same order they appeared in EditDimKeys.
+//
+// For example, if EditDimKeys contains axes in y, z, x, and we request X-axis
+// major orientation, the result will be V3i(0,1,2), corresponding to x,y,z ordering.
+//
+link_internal v3i
+OrientationAxisIndex(shape_axis Orientation, sort_key_f32 *EditDimKeys)
+{
+  v3i Result = V3i(3);
+
+  if (EditDimKeys[0].Index >= 3 || EditDimKeys[1].Index >= 3 || EditDimKeys[2].Index >= 3 ||
+      EditDimKeys[0].Index == EditDimKeys[1].Index ||
+      EditDimKeys[0].Index == EditDimKeys[2].Index ||
+      EditDimKeys[1].Index == EditDimKeys[2].Index)
+  {
+    Error("Invalid shape axis indices");
+    return Result;
+  }
+
+  b32 Ascending = EditDimKeys[0].Value <= EditDimKeys[2].Value;
+  switch (Orientation)
+  {
+    case ShapeAxis_Major:  { Result.x = s32(EditDimKeys[Ascending ? 2 : 0].Index); } break;
+    case ShapeAxis_Middle: { Result.x = s32(EditDimKeys[1].Index); } break;
+    case ShapeAxis_Minor:  { Result.x = s32(EditDimKeys[Ascending ? 0 : 2].Index); } break;
+    case ShapeAxis_PosX:
+    case ShapeAxis_NegX:   { Result.x = 0; } break;
+    case ShapeAxis_PosY:
+    case ShapeAxis_NegY:   { Result.x = 1; } break;
+    case ShapeAxis_PosZ:
+    case ShapeAxis_NegZ:   { Result.x = 2; } break;
+    InvalidDefaultCase;
+  }
+
+  if (Result.x < 3)
+  {
+    u32 Next = 1;
+    for (u32 Key = 0; Key < 3; ++Key)
+    {
+      s32 Axis = s32(EditDimKeys[Key].Index);
+      if (Axis != Result.x) { Result.E[Next++] = Axis; }
+    }
+  }
+  return Result;
+}
+
+link_internal f32
+RadiusForCylinder(shape_axis Orientation, f32 Radius, sort_key_f32 *EditDimKeys)
+{
+  if (Radius > 0.f) { return Radius; }
+
+  v3i Axes = OrientationAxisIndex(Orientation, EditDimKeys);
+  if (Axes.x >= 3) { return 0.f; }
+
+  v3 Dimensions = V3(0);
+  for (u32 Key = 0; Key < 3; ++Key)
+  {
+    Dimensions.E[EditDimKeys[Key].Index] = EditDimKeys[Key].Value;
+  }
+  return Min(Dimensions.E[Axes.y], Dimensions.E[Axes.z])/2.f;
+}
+
+link_internal m4
+OrientationMatrixFromEnum(shape_axis Orientation, Quaternion ParentQuaternion, sort_key_f32 *EditDimKeys)
+{
+  s32 Axis = OrientationAxisIndex(Orientation, EditDimKeys).x;
+
+  m4 Result = SDFRotateTransform(ParentQuaternion);
+
+  switch (Axis)
+  {
+    case 0:
+    {
+      Quaternion Q2 = ParentQuaternion * FromEuler(RadiansFromDegress(V3(0,0,90)));
+      Result = SDFRotateTransform(Q2);
+    } break;
+
+    case 1:
+    {
+      // Cylinders already face the Y axis
+    } break;
+
+    case 2:
+    {
+      Quaternion Q2 = ParentQuaternion * FromEuler(RadiansFromDegress(V3(90,0,0)));
+      Result = SDFRotateTransform(Q2);
+    } break;
+
+    InvalidDefaultCase;
+  }
+
+  return Result;
+}
+
 link_internal world_edit_op
 WorldEditOpForBrushLayer( brush_layer *Layer,
                                 rect3  SimEditBounds,
@@ -4498,6 +4602,7 @@ WorldEditOpForBrushLayer( brush_layer *Layer,
   v3 ChunkRelEditMax = (SimEditBounds.Max - SimChunkMin);
   v3 EditDim = ChunkRelEditMax -  ChunkRelEditMin;
 
+  // BubbleSort_descending orders these keys from smallest to largest.
   sort_key_f32 EditDimKeys[3];
 
   EditDimKeys[0].Index = 0;
@@ -4511,6 +4616,9 @@ WorldEditOpForBrushLayer( brush_layer *Layer,
 
 
   BubbleSort_descending(EditDimKeys, 3);
+
+  /* Assert(EditDimKeys[0].Value <= EditDimKeys[1].Value); */
+  /* Assert(EditDimKeys[1].Value <= EditDimKeys[2].Value); */
 
   Quaternion ParentQuaternion = FromEuler(RadiansFromDegress(ParentRotation)) *
                                 FromEuler(RadiansFromDegress(Layer->Settings.Rotation));
@@ -4669,13 +4777,8 @@ WorldEditOpForBrushLayer( brush_layer *Layer,
         {
           auto Cylinder = &Shape->Cylinder;
 
-          f32 Radius = Cylinder->Radius;
+          f32 Radius = RadiusForCylinder(Cylinder->Orientation, Cylinder->Radius, EditDimKeys);
           f32 Height = Cylinder->Height;
-
-          if (Radius <= 0.f)
-          {
-            Radius = Radius + (EditDimKeys[0].Value/2.f);
-          }
 
           if (Height <= 0.f)
           {
@@ -4684,26 +4787,8 @@ WorldEditOpForBrushLayer( brush_layer *Layer,
             Height = (Height/2.f) + (EditDimKeys[2].Value/2.f);
           }
 
-          switch(EditDimKeys[2].Index)
-          {
-            case 0:
-            {
-              Quaternion Q2 = ParentQuaternion * FromEuler(RadiansFromDegress(V3(0,0,90)));
-              Op.RotTransform = SDFRotateTransform(Q2);
-            } break;
 
-            case 1:
-            {
-              // Already facing the Y axis
-            } break;
-
-            case 2:
-            {
-              Quaternion Q2 = ParentQuaternion * FromEuler(RadiansFromDegress(V3(90,0,0)));
-              Op.RotTransform = SDFRotateTransform(Q2);
-            } break;
-
-          }
+          Op.RotTransform = OrientationMatrixFromEnum(Cylinder->Orientation, ParentQuaternion, EditDimKeys);
 
           Op.Height = Height;
           Op.Radius = Radius;
@@ -4722,7 +4807,9 @@ WorldEditOpForBrushLayer( brush_layer *Layer,
           {
             InvalidCase(ShapeAxis_Count);
 
-            case ShapeAxis_InferFromMajorAxis:
+            case ShapeAxis_Major:
+            case ShapeAxis_Middle:
+            case ShapeAxis_Minor:
             {} break;
 
             // Traverses the X axis and ascends

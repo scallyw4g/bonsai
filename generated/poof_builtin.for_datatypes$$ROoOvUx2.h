@@ -3084,6 +3084,40 @@ DoEditorUi(
           }
         }
       }
+      {
+        {
+          
+          { 
+            
+            
+            
+            cs MemberName = CSz("Orientation");
+
+                                                                                                // Regular struct member
+                        auto Member = Cast(shape_axis*, &Element->Orientation);
+            DoEditorUi(Ui,
+              Window,
+              Member,
+              MemberName,
+              ThisHash,
+              Params,
+              UiChangeEvents,
+              OutClickedFieldId
+              );
+
+
+
+
+
+
+
+
+            
+
+
+          }
+        }
+      }
 
       if (DidToggle) { CLOSE_INDENT_FOR_TOGGLEABLE_REGION(); }
             PushTableEnd(Ui);
@@ -13170,6 +13204,7 @@ DoEditorUi(
   }
 
 }
+
 
 
 

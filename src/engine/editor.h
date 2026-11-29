@@ -163,18 +163,21 @@ poof(string_and_value_tables(voxel_rule_direction))
 
 enum shape_axis
 {
-  ShapeAxis_InferFromMajorAxis,
+  // NOTE(Jesse): Major,Middle,Minor are used to index into a v3, must be (0,1,2)
+  ShapeAxis_Minor  = 0,
+  ShapeAxis_Middle = 1,
+  ShapeAxis_Major  = 2,
 
-  ShapeAxis_PosX,
-  ShapeAxis_NegX,
+  ShapeAxis_PosX   = 3,
+  ShapeAxis_NegX   = 4,
 
-  ShapeAxis_PosY,
-  ShapeAxis_NegY,
+  ShapeAxis_PosY   = 5,
+  ShapeAxis_NegY   = 6,
 
-  ShapeAxis_PosZ,
-  ShapeAxis_NegZ,
+  ShapeAxis_PosZ   = 7,
+  ShapeAxis_NegZ   = 8,
 
-  ShapeAxis_Count poof(@ui_skip),
+  ShapeAxis_Count  = 9 poof(@ui_skip),
 };
 
 poof(string_and_value_tables(shape_axis))
@@ -712,9 +715,18 @@ struct world_update_op_shape_params_line
 };
 
 struct world_update_op_shape_params_cylinder
-poof(@do_editor_ui)
+poof(@do_editor_ui @serdes @version(1))
 {
-  r32 Radius = 4.f;
+  r32 Radius = 0.f;
+  r32 Height = 0.f;
+
+  shape_axis Orientation;
+};
+
+struct world_update_op_shape_params_cylinder_0
+poof(@serdes @default_marshal(world_update_op_shape_params_cylinder))
+{
+  r32 Radius = 0.f;
   r32 Height = 0.f;
 };
 
@@ -728,8 +740,8 @@ poof(@do_editor_ui)
 struct world_update_op_shape_params_torus
 poof(@do_editor_ui)
 {
-  f32 MajorRadius = 20.f;
-  f32 MinorRadius = 3.f;
+  f32 MajorRadius;
+  f32 MinorRadius;
 };
 
 
@@ -1583,6 +1595,20 @@ SetDirty(world_edit *Edit, b32 Value)
     Edit->Flags &= u32(~WorldEditFlag_Dirty);
   }
 }
+
+link_internal void
+SetLayerHidden(world_edit *Edit, b32 Value)
+{
+  if (Value)
+  {
+    Edit->Flags |= WorldEditFlag_LayerHidden;
+  }
+  else
+  {
+    Edit->Flags &= u32(~WorldEditFlag_LayerHidden);
+  }
+}
+
 
 
 poof(are_equal(world_edit))

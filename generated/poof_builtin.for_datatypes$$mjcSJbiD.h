@@ -1,8 +1,8 @@
 // callsite
-// src/engine/editor.h:193:0
+// src/engine/editor.h:196:0
 
 // def (poof_builtin.for_datatypes)
-// src/engine/editor.h:193:0
+// src/engine/editor.h:196:0
 
 
 
@@ -318,6 +318,7 @@ link_internal void DoEditorUi(renderer_2d *Ui, window_layout *Window, global_job
 struct terrain_gen_render_context;
 link_internal void DoEditorUi(renderer_2d *Ui, window_layout *Window, terrain_gen_render_context *Element, cs Name, u32 ParentHash, ui_render_params *Params = &DefaultUiRenderParams_Button, base_ptr_relative_edit_block_array *UiChangeEvents = 0, ui_id *OutClickedFieldId = 0)
 ; 
+
 
 
 

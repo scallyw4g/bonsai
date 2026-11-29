@@ -375,6 +375,7 @@ ExecFunction(setup_shader_async_params *Params)
 
 
 
+
 link_internal work_queue_task
 DoRenderStuff_Task(
   work_queue *Queue
@@ -1603,6 +1604,7 @@ ExecFunction(wait_for_fence_async_params *Params)
 
 
 
+
 link_internal work_queue_task
 InitializeEasingFunctionVisualizerRenderPass_Task(
   work_queue *Queue
@@ -2464,6 +2466,7 @@ ExecFunction(check_occlusion_query_async_params *Params)
 
 
 
+
 link_internal work_queue_task
 TeardownShader_Task(
   work_queue *Queue
@@ -2536,6 +2539,7 @@ ExecFunction(teardown_shader_async_params *Params)
 {
   TeardownShader( Params->ShaderId );
 }
+
 
 
 

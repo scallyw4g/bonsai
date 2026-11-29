@@ -1,8 +1,8 @@
 // callsite
-// src/engine/serdes.cpp:462:0
+// src/engine/serdes.cpp:461:0
 
 // def (poof_builtin.for_datatypes)
-// src/engine/serdes.cpp:462:0
+// src/engine/serdes.cpp:461:0
 
 
 
@@ -54,6 +54,23 @@ DeserializeCurrentVersion(u8_cursor *Bytes, layer_settings *Element, memory_aren
 
 
 
+
+struct world_update_op_shape_params_cylinder;
+
+link_internal b32
+Serialize(u8_cursor_block_array *Bytes, world_update_op_shape_params_cylinder *BaseElement);
+
+link_internal b32
+Serialize(u8_cursor_block_array *Bytes, world_update_op_shape_params_cylinder *BaseElement, umm Count);
+
+link_internal b32
+Deserialize(u8_cursor *Bytes, world_update_op_shape_params_cylinder *Element, memory_arena *Memory);
+
+link_internal b32
+Deserialize(u8_cursor *Bytes, world_update_op_shape_params_cylinder *Element, memory_arena *Memory, umm Count);
+
+link_internal b32
+DeserializeCurrentVersion(u8_cursor *Bytes, world_update_op_shape_params_cylinder *Element, memory_arena *Memory);
 
 
 struct level_header;
@@ -383,6 +400,24 @@ DeserializeCurrentVersion(u8_cursor *Bytes, world_edit_block_array *Element, mem
 
 
 
+
+
+struct world_update_op_shape_params_cylinder_0;
+
+link_internal b32
+Serialize(u8_cursor_block_array *Bytes, world_update_op_shape_params_cylinder_0 *BaseElement);
+
+link_internal b32
+Serialize(u8_cursor_block_array *Bytes, world_update_op_shape_params_cylinder_0 *BaseElement, umm Count);
+
+link_internal b32
+Deserialize(u8_cursor *Bytes, world_update_op_shape_params_cylinder_0 *Element, memory_arena *Memory);
+
+link_internal b32
+Deserialize(u8_cursor *Bytes, world_update_op_shape_params_cylinder_0 *Element, memory_arena *Memory, umm Count);
+
+link_internal b32
+DeserializeCurrentVersion(u8_cursor *Bytes, world_update_op_shape_params_cylinder_0 *Element, memory_arena *Memory);
 
 
 

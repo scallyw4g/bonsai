@@ -242,6 +242,7 @@ struct setup_shader_async_params poof(@async_function_params)
 
 
 
+
 struct do_render_stuff_async_params poof(@async_function_params)
 {
   
@@ -1071,6 +1072,7 @@ struct wait_for_fence_async_params poof(@async_function_params)
 
 
 
+
 struct initialize_easing_function_visualizer_render_pass_async_params poof(@async_function_params)
 {
     easing_function_visualizer_render_pass *Element;
@@ -1531,11 +1533,13 @@ struct check_occlusion_query_async_params poof(@async_function_params)
 
 
 
+
 struct teardown_shader_async_params poof(@async_function_params)
 {
     bonsai_render_command_shader_id ShaderId;
 
 };
+
 
 
 

@@ -1,5 +1,5 @@
 // callsite
-// src/engine/editor.h:415:0
+// src/engine/editor.h:418:0
 
 // def (do_editor_ui_for_enum)
 // external/bonsai_stdlib/src/poof_functions.h:3600:0
@@ -50,10 +50,34 @@ base_ptr_relative_edit_block_array *UiChangeEvents = 0,
   {
     PushNewRow(Ui);
             if (Name.Count) { PushColumn(Ui, CSz("|")); } // Skip the first Name column
-    if (Button(Ui, CSz("InferFromMajorAxis"), UiId(Window, "enum ShapeAxis_InferFromMajorAxis", Element, ThisHash), Params))
+    if (Button(Ui, CSz("Minor"), UiId(Window, "enum ShapeAxis_Minor", Element, ThisHash), Params))
     {
       Result = True;
-            *Element = ShapeAxis_InferFromMajorAxis;
+            *Element = ShapeAxis_Minor;
+
+
+      MaybePushChangeRecord(UiChangeEvents, Cast(u32*, Element), ToggleButtonId);
+      SetToggleButton(Ui, ToggleButtonId, False);
+    }
+    PushNewRow(Ui);
+
+        if (Name.Count) { PushColumn(Ui, CSz("|")); } // Skip the first Name column
+    if (Button(Ui, CSz("Middle"), UiId(Window, "enum ShapeAxis_Middle", Element, ThisHash), Params))
+    {
+      Result = True;
+            *Element = ShapeAxis_Middle;
+
+
+      MaybePushChangeRecord(UiChangeEvents, Cast(u32*, Element), ToggleButtonId);
+      SetToggleButton(Ui, ToggleButtonId, False);
+    }
+    PushNewRow(Ui);
+
+        if (Name.Count) { PushColumn(Ui, CSz("|")); } // Skip the first Name column
+    if (Button(Ui, CSz("Major"), UiId(Window, "enum ShapeAxis_Major", Element, ThisHash), Params))
+    {
+      Result = True;
+            *Element = ShapeAxis_Major;
 
 
       MaybePushChangeRecord(UiChangeEvents, Cast(u32*, Element), ToggleButtonId);

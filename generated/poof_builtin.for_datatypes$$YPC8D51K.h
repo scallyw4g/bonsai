@@ -51,6 +51,19 @@ Deserialize(u8_cursor *Bytes, layer_settings *Element, memory_arena *Memory, umm
 
 
 
+struct world_update_op_shape_params_cylinder;
+
+link_internal b32
+Serialize(u8_cursor_block_array *Bytes, world_update_op_shape_params_cylinder *BaseElement);
+
+link_internal b32
+Serialize(u8_cursor_block_array *Bytes, world_update_op_shape_params_cylinder *BaseElement, umm Count);
+
+link_internal b32
+Deserialize(u8_cursor *Bytes, world_update_op_shape_params_cylinder *Element, memory_arena *Memory);
+
+link_internal b32
+Deserialize(u8_cursor *Bytes, world_update_op_shape_params_cylinder *Element, memory_arena *Memory, umm Count);
 
 struct level_header;
 
@@ -352,6 +365,20 @@ Deserialize(u8_cursor *Bytes, world_edit_block_array *Element, memory_arena *Mem
 
 
 
+
+struct world_update_op_shape_params_cylinder_0;
+
+link_internal b32
+Serialize(u8_cursor_block_array *Bytes, world_update_op_shape_params_cylinder_0 *BaseElement);
+
+link_internal b32
+Serialize(u8_cursor_block_array *Bytes, world_update_op_shape_params_cylinder_0 *BaseElement, umm Count);
+
+link_internal b32
+Deserialize(u8_cursor *Bytes, world_update_op_shape_params_cylinder_0 *Element, memory_arena *Memory);
+
+link_internal b32
+Deserialize(u8_cursor *Bytes, world_update_op_shape_params_cylinder_0 *Element, memory_arena *Memory, umm Count);
 
 
 

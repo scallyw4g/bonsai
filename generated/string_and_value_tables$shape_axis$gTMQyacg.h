@@ -1,5 +1,5 @@
 // callsite
-// src/engine/editor.h:180:0
+// src/engine/editor.h:183:0
 
 // def (string_and_value_tables)
 // external/bonsai_stdlib/src/poof_functions.h:2233:0
@@ -9,7 +9,11 @@ IsValid(shape_axis Value)
   b32 Result = False;
   switch (Value)
   {
-            case ShapeAxis_InferFromMajorAxis:
+            case ShapeAxis_Minor:
+
+        case ShapeAxis_Middle:
+
+        case ShapeAxis_Major:
 
         case ShapeAxis_PosX:
 
@@ -44,7 +48,11 @@ ToStringPrefixless(shape_axis Type)
   {
     switch (Type)
     {
-                  case ShapeAxis_InferFromMajorAxis: { Result = CSz("InferFromMajorAxis"); } break;
+                  case ShapeAxis_Minor: { Result = CSz("Minor"); } break;
+
+            case ShapeAxis_Middle: { Result = CSz("Middle"); } break;
+
+            case ShapeAxis_Major: { Result = CSz("Major"); } break;
 
             case ShapeAxis_PosX: { Result = CSz("PosX"); } break;
 
@@ -81,7 +89,11 @@ ToString(shape_axis Type)
   counted_string Result = {};
   switch (Type)
   {
-            case ShapeAxis_InferFromMajorAxis: { Result = CSz("ShapeAxis_InferFromMajorAxis"); } break;
+            case ShapeAxis_Minor: { Result = CSz("ShapeAxis_Minor"); } break;
+
+        case ShapeAxis_Middle: { Result = CSz("ShapeAxis_Middle"); } break;
+
+        case ShapeAxis_Major: { Result = CSz("ShapeAxis_Major"); } break;
 
         case ShapeAxis_PosX: { Result = CSz("ShapeAxis_PosX"); } break;
 
@@ -110,7 +122,9 @@ ShapeAxis(counted_string S)
 {
   shape_axis Result = {};
 
-    if (StringsMatch(S, CSz("ShapeAxis_InferFromMajorAxis"))) { return ShapeAxis_InferFromMajorAxis; }
+    if (StringsMatch(S, CSz("ShapeAxis_Minor"))) { return ShapeAxis_Minor; }
+  if (StringsMatch(S, CSz("ShapeAxis_Middle"))) { return ShapeAxis_Middle; }
+  if (StringsMatch(S, CSz("ShapeAxis_Major"))) { return ShapeAxis_Major; }
   if (StringsMatch(S, CSz("ShapeAxis_PosX"))) { return ShapeAxis_PosX; }
   if (StringsMatch(S, CSz("ShapeAxis_NegX"))) { return ShapeAxis_NegX; }
   if (StringsMatch(S, CSz("ShapeAxis_PosY"))) { return ShapeAxis_PosY; }

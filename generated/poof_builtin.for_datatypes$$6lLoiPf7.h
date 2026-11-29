@@ -1,8 +1,9 @@
 // callsite
-// src/engine/serdes.cpp:475:0
+// src/engine/serdes.cpp:474:0
 
 // def (poof_builtin.for_datatypes)
-// src/engine/serdes.cpp:475:0
+// src/engine/serdes.cpp:474:0
+
 
 
 
@@ -423,6 +424,22 @@ Marshal( layer_settings_2 *Stored, layer_settings *Live)
 
 
 
+
+
+link_internal void
+Marshal( world_update_op_shape_params_cylinder_0 *Stored, world_update_op_shape_params_cylinder *Live)
+{
+          Live->Radius = Stored->Radius;
+
+
+
+        Live->Height = Stored->Height;
+
+
+
+
+
+}
 
 
 
