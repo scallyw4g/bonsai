@@ -39,7 +39,7 @@ including the world generator and editor.  This rewrite is still in the process
 of being finalized and releases will be marked with `alpha` until core systems
 are completely ported and considered stable.
 
-![banner](screenshots/two_doors.png)
+![banner](screenshots/orc_outpost.png)
 
 # Getting Started
 
@@ -76,7 +76,7 @@ Grab pre-built binaries and assets for Windows or Linux from the
 
 :star: :star: :star: :star: :star: This person totally nailed it. Bravo
 
-![banner](screenshots/orks.png)
+![banner](screenshots/two_doors.png)
 
 # Feature Sets
 
@@ -90,7 +90,7 @@ Grab pre-built binaries and assets for Windows or Linux from the
 * Cascaded Shadow Maps (CSM)
 * Ground-truth ambient occlusion (GTAO)
 
-![banner](screenshots/abandoned_workshop.png)
+![banner](screenshots/orks.png)
 
 ## Engine
 
@@ -143,6 +143,8 @@ Grab pre-built binaries and assets for Windows or Linux from the
 # Gallery
 
 ![banner](screenshots/3_skele.png)
+
+![banner](screenshots/abandoned_workshop.png)
 
 ![banner](screenshots/ridgeline.png)
 
