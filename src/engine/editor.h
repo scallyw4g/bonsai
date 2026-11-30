@@ -1895,6 +1895,13 @@ struct world_edit_op
 
   v3 ChunkRelEditMax;
   s32 EditFlags; // world_edit_op_edit_flags
+
+  // Original edit bounds for sampling; ChunkRelEditMin/Max are the expanded clip bounds.
+  v3 ChunkRelShapeMin;
+  f32 Pad_ShapeMin;
+
+  v3 ChunkRelShapeMax;
+  f32 Pad_ShapeMax;
 };
 
 enum world_edit_op_edit_flags

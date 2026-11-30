@@ -88,6 +88,13 @@ struct world_edit_op
 
   v3 ChunkRelEditMax;
   s32 EditFlags; // 1<<0 first layer of edit, 1<<1 last layer of edit
+
+  // Original edit bounds for sampling; ChunkRelEditMin/Max are the expanded clip bounds.
+  v3 ChunkRelShapeMin;
+  f32 Pad_ShapeMin;
+
+  v3 ChunkRelShapeMax;
+  f32 Pad_ShapeMax;
 };
 
 layout(std430, binding = 0) readonly buffer WorldEditOpBuffer
@@ -649,8 +656,8 @@ void ApplyWorldEdits(s32 ChunkIndex, v3 VoxelP, v3 WorldspaceChunkBasis, v3 Chun
 
         mat3 RotMatrix = mat3(RotTransform);
         v3 Basis = WorldspaceChunkBasis + xyz;
-        v3 EditRelxyz = xyz - ChunkRelEditMin;
-        v3 EditDim = ChunkRelEditMax-ChunkRelEditMin;
+        v3 EditRelxyz = xyz - Op.ChunkRelShapeMin;
+        v3 EditDim = Op.ChunkRelShapeMax-Op.ChunkRelShapeMin;
         v3 EditRad = EditDim/2.f;
 
         f32 x = xyz.x;
@@ -854,18 +861,14 @@ void ApplyWorldEdits(s32 ChunkIndex, v3 VoxelP, v3 WorldspaceChunkBasis, v3 Chun
               // ShapeType_Pyramid
               case 6:
               {
-                f32 S = EditDim.z;
-
                 f32  h = Radius > 0.f ? Radius : 1.f;
 
-                v3  BoxR = EditDim/(2.f*S);
-                v3  p = (EditRelxyz-BasisOffset)/EditDim;
+                v3  p = EditRelxyz-BasisOffset-EditRad;
+                p *= RotMatrix;
+                p = (p+EditRad)/EditDim;
                 p.xy   -= 0.5f;
 
-                /* v4 w = DoInputTransforms(p, RotMatrix, Stretch, Repeat); */
-                v4 w = v4(p, 0);
-
-                f32 IQSample = w.w+iq_sdPyramid( w.xyz, h );
+                f32 IQSample = iq_sdPyramid(p, h);
                 if (Hollow > 0.f) { IQSample = iq_opOnion(IQSample, Hollow ); }
 
                 InitialSample = -IQSample;

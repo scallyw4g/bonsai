@@ -4494,7 +4494,7 @@ SetSubType(layer_settings *Settings, world_edit_op *Dest)
 // major orientation, the result will be V3i(0,1,2), corresponding to x,y,z ordering.
 //
 link_internal v3i
-OrientationAxisIndex(shape_axis Orientation, sort_key_f32 *EditDimKeys)
+AxisIndicesForOrientation(shape_axis Orientation, sort_key_f32 *EditDimKeys)
 {
   v3i Result = V3i(3);
 
@@ -4534,43 +4534,24 @@ OrientationAxisIndex(shape_axis Orientation, sort_key_f32 *EditDimKeys)
   return Result;
 }
 
-link_internal f32
-RadiusForCylinder(shape_axis Orientation, f32 Radius, sort_key_f32 *EditDimKeys)
-{
-  if (Radius > 0.f) { return Radius; }
-
-  v3i Axes = OrientationAxisIndex(Orientation, EditDimKeys);
-  if (Axes.x >= 3) { return 0.f; }
-
-  v3 Dimensions = V3(0);
-  for (u32 Key = 0; Key < 3; ++Key)
-  {
-    Dimensions.E[EditDimKeys[Key].Index] = EditDimKeys[Key].Value;
-  }
-  return Min(Dimensions.E[Axes.y], Dimensions.E[Axes.z])/2.f;
-}
-
 link_internal m4
-OrientationMatrixFromEnum(shape_axis Orientation, Quaternion ParentQuaternion, sort_key_f32 *EditDimKeys)
+OrientationMatrixForAxis(s32 AxisIndex, Quaternion ParentQuaternion, sort_key_f32 *EditDimKeys)
 {
-  s32 Axis = OrientationAxisIndex(Orientation, EditDimKeys).x;
-
   m4 Result = SDFRotateTransform(ParentQuaternion);
-
-  switch (Axis)
+  switch (AxisIndex)
   {
-    case 0:
+    case 0: // x axis
     {
       Quaternion Q2 = ParentQuaternion * FromEuler(RadiansFromDegress(V3(0,0,90)));
       Result = SDFRotateTransform(Q2);
     } break;
 
-    case 1:
+    case 1: // y axis
     {
       // Cylinders already face the Y axis
     } break;
 
-    case 2:
+    case 2: // z axis
     {
       Quaternion Q2 = ParentQuaternion * FromEuler(RadiansFromDegress(V3(90,0,0)));
       Result = SDFRotateTransform(Q2);
@@ -4601,6 +4582,9 @@ WorldEditOpForBrushLayer( brush_layer *Layer,
   v3 ChunkRelEditMin = (SimEditBounds.Min - SimChunkMin);
   v3 ChunkRelEditMax = (SimEditBounds.Max - SimChunkMin);
   v3 EditDim = ChunkRelEditMax -  ChunkRelEditMin;
+
+  Op.ChunkRelShapeMin = ChunkRelEditMin;
+  Op.ChunkRelShapeMax = ChunkRelEditMax;
 
   // BubbleSort_descending orders these keys from smallest to largest.
   sort_key_f32 EditDimKeys[3];
@@ -4776,19 +4760,32 @@ WorldEditOpForBrushLayer( brush_layer *Layer,
         case ShapeType_Cylinder:
         {
           auto Cylinder = &Shape->Cylinder;
-
-          f32 Radius = RadiusForCylinder(Cylinder->Orientation, Cylinder->Radius, EditDimKeys);
+          f32 Radius = Cylinder->Radius;
           f32 Height = Cylinder->Height;
+
+          // OrientedAxies[0] is the axis selected by Orientation. Values (0,1,2) correspond to (x,y,z)
+          // OrientedAxies[1] is the minor axis
+          // OrientedAxies[2] is the middle axis
+          v3i OrientedAxies = AxisIndicesForOrientation(Cylinder->Orientation, EditDimKeys);
+
+          Op.RotTransform = OrientationMatrixForAxis(OrientedAxies.E[0], ParentQuaternion, EditDimKeys);
+
+          if (Radius <= 0.f)
+          {
+            // Select the minor axis value for the radius
+            Radius = Radius + EditDim.E[OrientedAxies.E[1]] / 2.f;
+          }
 
           if (Height <= 0.f)
           {
+            // Select the major axis for the height
+            //
             // NOTE(Jesse): We divide height by two because the height
             // extends up and down from the middle of the selection.
-            Height = (Height/2.f) + (EditDimKeys[2].Value/2.f);
+            Height = (Height/2.f) + EditDim.E[OrientedAxies.E[0]] / 2.f;
+            /* Height = (Height/2.f) + (EditDimKeys[2].Value/2.f); */
           }
 
-
-          Op.RotTransform = OrientationMatrixFromEnum(Cylinder->Orientation, ParentQuaternion, EditDimKeys);
 
           Op.Height = Height;
           Op.Radius = Radius;
